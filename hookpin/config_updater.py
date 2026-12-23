@@ -119,7 +119,7 @@ def _process_dependency(
     match = SPECIFIER_RE.match(entry)
     if not match:
         return DependencyResult.invalid(
-            message=f"{hook_id}: {entry!r} has no version specifier — skipping"
+            message=f"{hook_id}: {entry!r} has no version specifier - skipping"
         )
 
     original_name, extras, specifier, marker = match.groups()
@@ -127,7 +127,7 @@ def _process_dependency(
     normalized_name = normalize_package_name(original_name)
     if normalized_name not in lock:
         return DependencyResult.not_in_lock(
-            message=f"{hook_id}: {original_name} not found in lockfile — leaving unchanged"
+            message=f"{hook_id}: {original_name} not found in lockfile - leaving unchanged"
         )
 
     new_version = lock[normalized_name]
