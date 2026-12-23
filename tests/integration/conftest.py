@@ -1,3 +1,4 @@
+import os
 import shutil
 from pathlib import Path
 
@@ -86,3 +87,31 @@ def lock(tmp_path: Path) -> Path:
     path = tmp_path / "uv.lock"
     shutil.copy(SHARED_FIXTURES / "uv.lock", path)
     return path
+
+
+@pytest.fixture
+def non_ascii_config_and_lock(tmp_path: Path) -> tuple[Path, Path]:
+    config_path = tmp_path / ".pre-commit-config.yaml"
+    lock_path = tmp_path / "uv.lock"
+    shutil.copy(SHARED_FIXTURES / "uv.lock", lock_path)
+    config_path.write_bytes(
+        "# note \u00e9 \u2192\n"
+        "repos:\n"
+        "  - repo: local\n"
+        "    hooks:\n"
+        "      - id: a\n"
+        "        additional_dependencies:\n"
+        "          - pydantic==1.0.0\n".encode()
+    )
+    return config_path, lock_path
+
+
+@pytest.fixture
+def non_utf8_environment() -> dict[str, str]:
+    """A process environment whose default file and console encodings are not UTF-8."""
+    return os.environ | {
+        "LC_ALL": "C",
+        "PYTHONCOERCECLOCALE": "0",
+        "PYTHONUTF8": "0",
+        "PYTHONIOENCODING": "cp1252",
+    }

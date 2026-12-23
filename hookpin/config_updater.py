@@ -1,3 +1,6 @@
+import os
+import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
@@ -10,6 +13,7 @@ from .patterns import SPECIFIER_PART_RE, SPECIFIER_RE
 
 YAML_INSTANCE = YAML()
 YAML_INSTANCE.preserve_quotes = True
+YAML_INSTANCE.width = 4096
 YAML_INSTANCE.indent(mapping=2, sequence=4, offset=2)
 
 
@@ -67,7 +71,10 @@ def update_config(  # pylint: disable=too-many-arguments
     When *only* is given, only process hooks whose id is in the set.
     When *exclude* is given, skip hooks whose id is in the set.
     """
-    data: CommentedMap = YAML_INSTANCE.load(config_path)
+    text = config_path.read_bytes().decode("utf-8-sig")
+    line_ending = "\r\n" if "\r\n" in text else "\n"
+    # ruamel keeps CRLF on comment lines only, so parse LF and restore the ending on write.
+    data: CommentedMap = YAML_INSTANCE.load(text.replace("\r\n", "\n"))
     result = UpdateResult(changes=[], warnings=[], missing=[])
 
     for repository in data.get("repos", []):
@@ -93,10 +100,20 @@ def update_config(  # pylint: disable=too-many-arguments
             result.missing.extend(hook_result.missing)
 
     if result.changes and not dry_run:
-        with config_path.open("w") as config_file:
-            YAML_INSTANCE.dump(data, config_file)
+        _write_config(config_path, data=data, line_ending=line_ending)
 
     return result
+
+
+def _write_config(config_path: Path, *, data: CommentedMap, line_ending: str) -> None:
+    """Replace config_path with data as UTF-8, leaving it untouched if the dump fails."""
+    target = config_path.resolve()
+    with tempfile.TemporaryDirectory(dir=target.parent) as temporary_directory:
+        temporary_path = Path(temporary_directory) / target.name
+        with temporary_path.open("w", encoding="utf-8", newline=line_ending) as temporary_file:
+            YAML_INSTANCE.dump(data, temporary_file)
+        shutil.copymode(target, temporary_path)
+        os.replace(temporary_path, target)
 
 
 def _process_dependency(
@@ -105,7 +122,7 @@ def _process_dependency(
     match = SPECIFIER_RE.match(entry)
     if not match:
         return DependencyResult.invalid(
-            message=f"{hook_id}: {entry!r} has no version specifier — skipping"
+            message=f"{hook_id}: {entry!r} has no version specifier - skipping"
         )
 
     original_name, extras, specifier, marker = match.groups()
@@ -113,7 +130,7 @@ def _process_dependency(
     normalized_name = normalize_package_name(original_name)
     if normalized_name not in lock:
         return DependencyResult.not_in_lock(
-            message=f"{hook_id}: {original_name} not found in lockfile — leaving unchanged"
+            message=f"{hook_id}: {original_name} not found in lockfile - leaving unchanged"
         )
 
     new_version = lock[normalized_name]
