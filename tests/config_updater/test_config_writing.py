@@ -30,6 +30,18 @@ def test_failed_dump_leaves_config_unchanged(
     assert os.listdir(stale_config.parent) == [stale_config.name]
 
 
+@pytest.mark.parametrize("line_ending", [b"\n", b"\r\n"], ids=["lf", "crlf"])
+def test_line_endings_preserved(
+    stale_config: Path, stale_lock: dict[str, str], line_ending: bytes
+) -> None:
+    original = stale_config.read_bytes().replace(b"\n", line_ending)
+    stale_config.write_bytes(original)
+
+    update_config(stale_config, lock=stale_lock)
+
+    assert stale_config.read_bytes() == original.replace(b"pkg==1.0", b"pkg==2.0")
+
+
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX permission bits")
 def test_permissions_preserved(stale_config: Path, stale_lock: dict[str, str]) -> None:
     stale_config.chmod(0o644)

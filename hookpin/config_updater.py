@@ -71,7 +71,10 @@ def update_config(  # pylint: disable=too-many-arguments
     When *only* is given, only process hooks whose id is in the set.
     When *exclude* is given, skip hooks whose id is in the set.
     """
-    data: CommentedMap = YAML_INSTANCE.load(config_path)
+    text = config_path.read_bytes().decode("utf-8-sig")
+    line_ending = "\r\n" if "\r\n" in text else "\n"
+    # ruamel keeps CRLF on comment lines only, so parse LF and restore the ending on write.
+    data: CommentedMap = YAML_INSTANCE.load(text.replace("\r\n", "\n"))
     result = UpdateResult(changes=[], warnings=[], missing=[])
 
     for repository in data.get("repos", []):
@@ -97,17 +100,17 @@ def update_config(  # pylint: disable=too-many-arguments
             result.missing.extend(hook_result.missing)
 
     if result.changes and not dry_run:
-        _write_config(config_path, data=data)
+        _write_config(config_path, data=data, line_ending=line_ending)
 
     return result
 
 
-def _write_config(config_path: Path, *, data: CommentedMap) -> None:
+def _write_config(config_path: Path, *, data: CommentedMap, line_ending: str) -> None:
     """Replace config_path with data as UTF-8, leaving it untouched if the dump fails."""
     target = config_path.resolve()
     with tempfile.TemporaryDirectory(dir=target.parent) as temporary_directory:
         temporary_path = Path(temporary_directory) / target.name
-        with temporary_path.open("w", encoding="utf-8") as temporary_file:
+        with temporary_path.open("w", encoding="utf-8", newline=line_ending) as temporary_file:
             YAML_INSTANCE.dump(data, temporary_file)
         shutil.copymode(target, temporary_path)
         os.replace(temporary_path, target)
