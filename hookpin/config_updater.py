@@ -1,3 +1,6 @@
+import os
+import shutil
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Self
@@ -93,10 +96,20 @@ def update_config(  # pylint: disable=too-many-arguments
             result.missing.extend(hook_result.missing)
 
     if result.changes and not dry_run:
-        with config_path.open("w") as config_file:
-            YAML_INSTANCE.dump(data, config_file)
+        _write_config(config_path, data=data)
 
     return result
+
+
+def _write_config(config_path: Path, *, data: CommentedMap) -> None:
+    """Replace config_path with data as UTF-8, leaving it untouched if the dump fails."""
+    target = config_path.resolve()
+    with tempfile.TemporaryDirectory(dir=target.parent) as temporary_directory:
+        temporary_path = Path(temporary_directory) / target.name
+        with temporary_path.open("w", encoding="utf-8") as temporary_file:
+            YAML_INSTANCE.dump(data, temporary_file)
+        shutil.copymode(target, temporary_path)
+        os.replace(temporary_path, target)
 
 
 def _process_dependency(

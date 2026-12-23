@@ -1,6 +1,9 @@
 from pathlib import Path
+from typing import TextIO
 
 import pytest
+
+from hookpin.config_updater import YAML_INSTANCE
 
 from .helpers import local_config, shared_config
 
@@ -100,3 +103,34 @@ def marker_already_current_config(tmp_path: Path) -> Path:
 @pytest.fixture
 def ignored_dependency_config(tmp_path: Path) -> Path:
     return local_config(tmp_path, "config_ignored_dependency.yaml")
+
+
+@pytest.fixture
+def stale_config(tmp_path: Path) -> Path:
+    path = tmp_path / "config.yaml"
+    path.write_bytes(
+        b"repos:\n"
+        b"  - repo: local  # inline comment\n"
+        b"    hooks:\n"
+        b"      - id: a\n"
+        b"        # own-line comment\n"
+        b"        entry: uv run --frozen ast-grep test --config lint/sgconfig.yml"
+        b" --skip-snapshot-tests --color never\n"
+        b"        additional_dependencies:\n"
+        b"          - pkg==1.0\n"
+    )
+    return path
+
+
+@pytest.fixture
+def stale_lock() -> dict[str, str]:
+    return {"pkg": "2.0"}
+
+
+@pytest.fixture
+def _fail_dump_partway(monkeypatch: pytest.MonkeyPatch) -> None:
+    def write_partially_then_fail(_data: object, stream: TextIO) -> None:
+        stream.write("repos:\n")
+        raise OSError("dump failed")
+
+    monkeypatch.setattr(YAML_INSTANCE, "dump", write_partially_then_fail)
