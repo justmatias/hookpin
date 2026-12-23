@@ -7,6 +7,16 @@ import pytest
 from hookpin.config_updater import update_config
 
 
+def test_long_line_unchanged(stale_config: Path, stale_lock: dict[str, str]) -> None:
+    original = stale_config.read_bytes()
+    assert b"pkg==1.0" in original
+
+    update_config(stale_config, lock=stale_lock)
+
+    expected = original.replace(b"pkg==1.0", b"pkg==2.0")
+    assert stale_config.read_bytes().splitlines() == expected.splitlines()
+
+
 @pytest.mark.usefixtures("_fail_dump_partway")
 def test_failed_dump_leaves_config_unchanged(
     stale_config: Path, stale_lock: dict[str, str]

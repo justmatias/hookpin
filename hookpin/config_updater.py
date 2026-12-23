@@ -13,6 +13,7 @@ from .patterns import SPECIFIER_PART_RE, SPECIFIER_RE
 
 YAML_INSTANCE = YAML()
 YAML_INSTANCE.preserve_quotes = True
+YAML_INSTANCE.width = 4096
 YAML_INSTANCE.indent(mapping=2, sequence=4, offset=2)
 
 
