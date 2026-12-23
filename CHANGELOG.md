@@ -1,6 +1,40 @@
 # CHANGELOG
 
 
+## v8.0.0 (2026-12-23)
+
+### Bug Fixes
+
+- Stop hookpin truncating and reformatting configs it updates
+  ([#15](https://github.com/justmatias/hookpin/pull/15),
+  [`a5f90f5`](https://github.com/justmatias/hookpin/commit/a5f90f55605b17de5f6757ff4504643091ba7b47))
+
+* fix(config): write the config atomically as UTF-8
+
+Opening the config for writing emptied it before the dump ran, in the locale encoding. One character
+  that encoding lacked, such as an arrow on a cp1252 machine, left the file truncated.
+
+* fix(config): stop rewrapping long lines
+
+The default width split unrelated lines over about 80 columns and left a trailing space, which fails
+  the trailing-whitespace hook on automated update pull requests.
+
+* fix(cli): print changes in ASCII
+
+A cp1252 console cannot encode the arrow. The run crashed after writing the config, skipping the
+  remaining configs and exiting 1, which reads as a normal pin update.
+
+* fix(config): keep the config's line endings
+
+A text-mode write turned LF files into CRLF on Windows, and git warned about the replacement on
+  every update.
+
+### Features
+
+- Breaking change detected [skip ci]
+  ([`661c221`](https://github.com/justmatias/hookpin/commit/661c2217847db10e0b1d1b3f434d7e61c267059e))
+
+
 ## v7.0.2 (2026-07-09)
 
 ### Bug Fixes
